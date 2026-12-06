@@ -1,3 +1,4 @@
+
 name: Build ARIO VPN APK
 
 on:
@@ -14,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -24,23 +25,28 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Configure app
-        working-directory: ARIO-VPN-Android-GitHub-Ready
+      - name: Find project and build APK
+        shell: bash
         run: |
-          sed -i "s#__REPO__#${{ github.repository }}#g; s#__BRANCH__#${{ github.ref_name }}#g" app/src/main/assets/index.html
+          PROJECT_DIR=$(dirname "$(find . -name settings.gradle.kts -not -path '*/.gradle/*' -print -quit)")
 
-      - name: Check project
-        working-directory: ARIO-VPN-Android-GitHub-Ready
-        run: |
-          test -f settings.gradle.kts
-          test -f app/build.gradle.kts
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "Android project not found"
+            find . -maxdepth 4 -type f | head -100
+            exit 1
+          fi
 
-      - name: Build APK
-        working-directory: ARIO-VPN-Android-GitHub-Ready
-        run: gradle assembleDebug --no-daemon
+          echo "Project found: $PROJECT_DIR"
+
+          cd "$PROJECT_DIR"
+
+          sed -i "s#__REPO__#${GITHUB_REPOSITORY}#g; s#__BRANCH__#${GITHUB_REF_NAME}#g" app/src/main/assets/index.html
+
+          gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ARIO-VPN-APK
-          path: ARIO-VPN-Android-GitHub-Ready/app/build/outputs/apk/debug/app-debug.apk
+          path: '**/app/build/outputs/apk/debug/app-debug.apk'
+          if-no-files-found: error
