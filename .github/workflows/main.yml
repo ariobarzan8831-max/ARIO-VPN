@@ -1,0 +1,46 @@
+name: Build ARIO VPN APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Configure app
+        working-directory: ARIO-VPN-Android-GitHub-Ready
+        run: |
+          sed -i "s#__REPO__#${{ github.repository }}#g; s#__BRANCH__#${{ github.ref_name }}#g" app/src/main/assets/index.html
+
+      - name: Check project
+        working-directory: ARIO-VPN-Android-GitHub-Ready
+        run: |
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+
+      - name: Build APK
+        working-directory: ARIO-VPN-Android-GitHub-Ready
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARIO-VPN-APK
+          path: ARIO-VPN-Android-GitHub-Ready/app/build/outputs/apk/debug/app-debug.apk
